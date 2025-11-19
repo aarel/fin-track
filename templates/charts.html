@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% from "_filters.html" import select_input %}
+{% block content %}
+<p class="eyebrow">Category charts</p>
+<form method="GET" id="chart-selector-form" action="/charts" class="chart-filter-panel">
+    {{ select_input('show_charts', 'Select up to 3 charts', chart_options, selected=show_charts, multiple=True, size=5, extra_attrs='onchange="limitCharts(); this.form.submit();"', list_suffix=False) }}
+    <p class="chart-instructions">
+        Hold CTRL (Windows/Linux) or CMD (Mac) to select multiple; a maximum of three charts will display.
+    </p>
+    <p class="chart-note">Later: make these charts interactive with commentary, brushing, and filters.</p>
+</form>
+
+<script>
+function limitCharts() {
+    const sel = document.getElementById("show_charts");
+    if (!sel) {
+        return;
+    }
+    const selected = [...sel.options].filter(o => o.selected);
+    if (selected.length > 3) {
+        for (let i = 3; i < selected.length; i++) {
+            selected[i].selected = false;
+        }
+        alert("Select up to three charts at once.");
+    }
+}
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/vega@5"></script>
+<script src="https://cdn.jsdelivr.net/npm/vega-lite@6"></script>
+<script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
+
+<section class="metrics-section">
+    {% for chart_key in show_charts %}
+    <div class="metric-chart-block">
+        <h3>{{ chart_names[chart_key] }}</h3>
+        {% if chart_key == "category_trend" %}
+            <form method="GET" action="/charts" id="trend-selector-form" class="chart-filter-panel">
+                <div class="filter-section">
+                    <label for="trend_category">Select category:</label>
+                    <select
+                        name="trend_category"
+                        id="trend_category"
+                        class="filter-input"
+                        onchange="this.form.submit();"
+                    >
+                        {% for cat in trend_categories %}
+                            {% if cat in trend_available %}
+                                <option value="{{ cat }}" {% if cat == selected_category %}selected{% endif %}>
+                                    {{ cat }}
+                                </option>
+                            {% else %}
+                                <option value="{{ cat }}" disabled style="color:#888;">
+                                    {{ cat }} (no data)
+                                </option>
+                            {% endif %}
+                        {% endfor %}
+                    </select>
+                </div>
+                <p class="chart-instructions">
+                    Categories without at least two months of data remain disabled.
+                </p>
+                {% for key in show_charts %}
+                    <input type="hidden" name="show_charts" value="{{ key }}">
+                {% endfor %}
+            </form>
+        {% endif %}
+        <div id="{{ chart_key }}_chart"></div>
+        <script type="application/json" id="{{ chart_key }}_chart_spec">
+            {{ chart_map[chart_key] | safe }}
+        </script>
+        <script>
+            const SPEC_{{ chart_key }} = JSON.parse(
+                document.getElementById("{{ chart_key }}_chart_spec").textContent
+            );
+            vegaEmbed("#{{ chart_key }}_chart", SPEC_{{ chart_key }}, { actions: false });
+        </script>
+        <p class="chart-explainer">{{ explanation_map[chart_key] }}</p>
+    </div>
+    {% endfor %}
+    {% if not show_charts %}
+    <p class="chart-explainer">Choose up to three charts above to visualize your financial picture.</p>
+    {% endif %}
+</section>
+
+<div id="chart-modal" class="chart-modal" aria-hidden="true">
+    <div class="chart-modal-content">
+        <button type="button" class="chart-modal-close" aria-label="Close chart preview">×</button>
+        <img id="chart-modal-img" src="" alt="">
+        <p id="chart-modal-caption"></p>
+    </div>
+</div>
+
+<script>
+    (() => {
+        const modal = document.getElementById("chart-modal");
+        const modalImage = document.getElementById("chart-modal-img");
+        const caption = document.getElementById("chart-modal-caption");
+        const closeBtn = modal.querySelector(".chart-modal-close");
+
+        const showModal = (src, title) => {
+            if (!src || !title) return;
+            modalImage.src = src;
+            modalImage.alt = title;
+            caption.textContent = title;
+            modal.classList.add("is-visible");
+            modal.setAttribute("aria-hidden", "false");
+        };
+
+        const hideModal = () => {
+            modal.classList.remove("is-visible");
+            modal.setAttribute("aria-hidden", "true");
+            modalImage.src = "";
+            modalImage.alt = "";
+        };
+
+        closeBtn.addEventListener("click", hideModal);
+        modal.addEventListener("click", (event) => {
+            if (event.target === modal) {
+                hideModal();
+            }
+        });
+
+        // Modal remains, but there is no gallery figure here anymore.
+    })();
+</script>
+{% endblock %}

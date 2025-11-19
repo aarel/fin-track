@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "_filters.html" import search_input, select_input %}
+{% from "_shared.html" import summary_card, sortable_header %}
+{% block content %}
+<section class="intro">
+    <h2>Transactions</h2>
+    <p class="muted">A rolling window of your latest rows with basic totals.</p>
+</section>
+
+<div class="transactions-layout">
+    {% if filter_categories %}
+    <aside class="transactions-filters">
+        <form method="get">
+            <input type="hidden" name="page" value="1">
+            {% set type_options = [
+                ('', 'All'),
+                ('income', 'Income'),
+                ('expense', 'Expense'),
+            ] %}
+            {% set sort_options = [
+                ('newest', 'Newest'),
+                ('oldest', 'Oldest'),
+                ('most_expensive', 'Most Expensive'),
+                ('least_expensive', 'Least Expensive'),
+            ] %}
+            {{ search_input('search', 'Search', search_term, 'Description or category...') }}
+            {{ select_input('type_filter', 'Type', type_options, selected=type_filter) }}
+            {{ select_input('category', 'Category', category_options, selected=selected_categories, multiple=True, size=4) }}
+            {{ select_input('sort', 'Sort', sort_options, selected=sort_by) }}
+            <div class="filter-buttons">
+                <button type="submit" class="button button-secondary">Filter</button>
+                <button type="submit" name="clear" value="1" class="button button-muted">Clear</button>
+            </div>
+        </form>
+    </aside>
+    {% endif %}
+    <div class="transactions-content">
+        {% set date_start = summary_dates.start or "—" %}
+        {% set date_end = summary_dates.end or "—" %}
+        {% set date_range_value = date_start ~ " – " ~ date_end %}
+        {% if most_expensive_recurring %}
+        {% set recurring_value = "{:,.2f}".format(most_expensive_recurring.amount) %}
+        {% set recurring_meta = most_expensive_recurring.vendor %}
+        {% set recurring_class = 'positive' if most_expensive_recurring.amount >= 0 else 'negative' %}
+        {% else %}
+        {% set recurring_value = '—' %}
+        {% set recurring_meta = 'No recurring payments yet' %}
+        {% set recurring_class = '' %}
+        {% endif %}
+        <div class="summary-grid summary-grid--with-date">
+            {{ summary_card('Date range', date_range_value, 'Current view', 'summary-card--date-range', 'date-range-value') }}
+            {{ summary_card('Most expensive recurring payment', recurring_value, recurring_meta, '', recurring_class) }}
+            {{ summary_card('Credits', "{:,.2f}".format(summary.total_credits), 'Positive transactions', '', 'positive') }}
+            {{ summary_card('Debits', "{:,.2f}".format(summary.total_debits), 'Negative transactions (abs)', '', 'negative') }}
+        </div>
+        {% if transactions %}
+        <p class="table-counter">{{ total_count }} Transactions</p>
+        <div class="table-wrapper transactions-table-wrapper">
+            <table class="sortable" data-sort-column="0" data-sort-direction="asc">
+                <thead>
+                    <tr>
+                        {{ sortable_header('Date', 'date', 'Transaction date') }}
+                        {{ sortable_header('Description', 'text', 'Transaction description') }}
+                        {{ sortable_header('Category', 'text', 'Category assigned') }}
+                        {{ sortable_header('Amount', 'numeric', 'Transaction amount', 'align-right') }}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for tx in transactions %}
+                    <tr class="{{ 'row-positive' if tx.amount >= 0 else 'row-negative' }}">
+                        <td>{{ tx.date }}</td>
+                        <td>{{ tx.description }}</td>
+                        <td>{{ tx.category }}</td>
+                        <td class="align-right {{ 'amount-positive' if tx.amount >= 0 else 'amount-negative' }}">{{ "{:,.2f}".format(tx.amount) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="empty-state">No transactions yet. Upload a CSV to start tracking.</p>
+        {% endif %}
+
+        <div class="actions">
+            <a class="button" href="{{ url_for('import_csv') }}">Import CSV</a>
+        </div>
+</div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const searchInput = document.getElementById("search-input");
+    if (!searchInput) {
+        return;
+    }
+    const searchForm = searchInput.closest("form");
+    if (!searchForm) {
+        return;
+    }
+    let debounce;
+    searchInput.addEventListener("input", () => {
+        clearTimeout(debounce);
+        debounce = setTimeout(() => {
+            searchForm.submit();
+        }, 450);
+    });
+});
+</script>
+
+{% endblock %}

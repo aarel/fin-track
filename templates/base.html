@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>FinTrack</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <header>
+        <div class="header-top">
+            <div class="header-inner">
+                <h1>FinTrack</h1>
+                <p class="tagline">Simple local finance tracking with CSV imports.</p>
+            </div>
+            <div class="header-meta">
+                <div class="global-timestamp">
+                    {{ current_timestamp }}
+                </div>
+                <div class="notifications">
+                    <button type="button" class="notification-bell" aria-label="Notifications">
+                        <span class="bell-icon">🔔</span>
+                        <span class="notification-dot {% if notification_count %}is-active{% endif %}"></span>
+                    </button>
+                    {% if notifications %}
+                    <div class="notification-popover">
+                        <p class="notification-title">Alerts</p>
+                        <ul>
+                            {% for item in notifications %}
+                            <li data-expires="{{ item.expires }}">
+                                <strong>{{ item.title }}</strong>
+                                <span class="notification-detail">{{ item.detail }}</span>
+                                <button type="button" class="notification-clear">Clear</button>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <nav class="site-nav">
+            <a class="site-nav-link {% if active_page == 'home' %}is-active{% endif %}" href="{{ url_for('home') }}">Home</a>
+            <a class="site-nav-link {% if active_page == 'transactions' %}is-active{% endif %}" href="{{ url_for('transactions') }}">Transactions</a>
+            <a class="site-nav-link {% if active_page == 'metrics' %}is-active{% endif %}" href="{{ url_for('metrics') }}">Metrics</a>
+            <a class="site-nav-link {% if active_page == 'expenses' %}is-active{% endif %}" href="{{ url_for('expenses') }}">Expenses</a>
+            <a class="site-nav-link {% if active_page == 'charts' %}is-active{% endif %}" href="{{ url_for('charts') }}">Charts</a>
+            <a class="site-nav-link {% if active_page == 'logs' %}is-active{% endif %}" href="{{ url_for('logs') }}">Logs</a>
+            <a class="site-nav-link {% if active_page == 'import' %}is-active{% endif %}" href="{{ url_for('import_csv') }}">Import</a>
+        </nav>
+    </header>
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const parseSortableValue = (value, type) => {
+                const raw = (value || "").trim();
+                if (type === "numeric") {
+                    const normalized = raw.replace(/[^0-9.\-+]/g, "");
+                    const parsed = parseFloat(normalized);
+                    return Number.isNaN(parsed) ? 0 : parsed;
+                }
+                if (type === "date") {
+                    const parsed = Date.parse(raw);
+                    return Number.isNaN(parsed) ? 0 : parsed;
+                }
+                return raw.toLowerCase();
+            };
+
+            const sortTable = (table, header, direction) => {
+                const tbody = table.tBodies[0];
+                if (!tbody) {
+                    return;
+                }
+                const headers = Array.from(header.parentElement.children);
+                const columnIndex = headers.indexOf(header);
+                const type = header.dataset.sortType || "text";
+                const rows = Array.from(tbody.rows);
+                rows.sort((a, b) => {
+                    const aValue = parseSortableValue(a.cells[columnIndex]?.textContent, type);
+                    const bValue = parseSortableValue(b.cells[columnIndex]?.textContent, type);
+                    if (aValue < bValue) {
+                        return direction === "asc" ? -1 : 1;
+                    }
+                    if (aValue > bValue) {
+                        return direction === "asc" ? 1 : -1;
+                    }
+                    return 0;
+                });
+                rows.forEach((row) => tbody.appendChild(row));
+                headers.forEach((th) => {
+                    th.classList.remove("is-sorted-asc", "is-sorted-desc");
+                });
+                header.classList.add(direction === "asc" ? "is-sorted-asc" : "is-sorted-desc");
+                table.dataset.sortColumn = columnIndex;
+                table.dataset.sortDirection = direction;
+            };
+
+            document.querySelectorAll("table.sortable").forEach((table) => {
+                const headers = table.querySelectorAll("th[data-sort-type]");
+                headers.forEach((th) => {
+                    th.addEventListener("click", () => {
+                        const currentIndex = Number(table.dataset.sortColumn || 0);
+                        const currentDirection = table.dataset.sortDirection || "asc";
+                        const targetIndex = Array.from(th.parentElement.children).indexOf(th);
+                        const nextDirection =
+                            currentIndex === targetIndex && currentDirection === "asc" ? "desc" : "asc";
+                        sortTable(table, th, nextDirection);
+                    });
+                });
+                const defaultIndex = Number(table.dataset.sortColumn || 0);
+                const defaultHeader = headers[defaultIndex] || headers[0];
+                if (defaultHeader) {
+                    sortTable(table, defaultHeader, table.dataset.sortDirection || "asc");
+                }
+            });
+        });
+    </script>
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const bell = document.querySelector(".notification-bell");
+            const popover = document.querySelector(".notification-popover");
+            const dot = document.querySelector(".notification-dot");
+
+            const cleanExpired = () => {
+                if (!popover) {
+                    return;
+                }
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                popover.querySelectorAll("li").forEach((li) => {
+                    const expires = li.dataset.expires;
+                    if (!expires) {
+                        return;
+                    }
+                    const date = new Date(expires);
+                    if (!Number.isNaN(date) && date < today) {
+                        li.remove();
+                    }
+                });
+                if (!popover.querySelector("li")) {
+                    popover.classList.remove("is-visible");
+                }
+            };
+
+            bell?.addEventListener("click", () => {
+                if (!popover) {
+                    return;
+                }
+                popover.classList.toggle("is-visible");
+                dot?.classList.remove("is-active");
+                if (popover.classList.contains("is-visible")) {
+                    cleanExpired();
+                }
+            });
+
+            document.addEventListener("click", (event) => {
+                if (!bell || !popover) {
+                    return;
+                }
+                if (
+                    !bell.contains(event.target) &&
+                    !popover.contains(event.target)
+                ) {
+                    popover.classList.remove("is-visible");
+                }
+            });
+
+            popover?.addEventListener("click", (event) => {
+                const clear = event.target.closest(".notification-clear");
+                if (!clear) {
+                    return;
+                }
+                event.preventDefault();
+                const row = clear.closest("li");
+                row?.remove();
+                cleanExpired();
+            });
+        });
+    </script>
+</body>
+</html>

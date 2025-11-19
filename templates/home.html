@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="home-hero">
+    <p class="eyebrow">What FinTrack does</p>
+    <h2>Track spending without the noise</h2>
+    <p>
+        FinTrack ingests CSV exports from your bank or budgeting tools, stores the rows locally in a SQLite file, and surfaces
+        your transactions with pagination, totals, and lightweight import validation.
+    </p>
+    <p>
+        Every action stays on this machine, and the workflows are intentionally simple so you can review, audit, and extend the
+        project before adding personalized automation down the road.
+    </p>
+</section>
+
+<section class="home-grid">
+    <article>
+        <h3>Current capabilities</h3>
+        <ul>
+            {% for item in features %}
+            <li>{{ item }}</li>
+            {% endfor %}
+        </ul>
+    </article>
+    <article>
+        <h3>Next items</h3>
+        <ul>
+            {% for item in planned %}
+            <li>{{ item }}</li>
+            {% endfor %}
+        </ul>
+    </article>
+    <article>
+        <h3>Usage tips</h3>
+        <ul>
+            {% for item in tips %}
+            <li>{{ item }}</li>
+            {% endfor %}
+        </ul>
+    </article>
+</section>
+{% endblock %}

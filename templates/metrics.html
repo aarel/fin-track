@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% from "_shared.html" import summary_card, sortable_header %}
+{% block content %}
+<section class="metrics-hero">
+    <p class="eyebrow">Money metrics</p>
+    <h2>High level financial view</h2>
+    <p>Metrics refresh each time you visit, powered by the stored CSV imports.</p>
+</section>
+
+<section class="metrics-summary-grid summary-grid--with-date">
+    {{ summary_card('Date range', metrics_date_range, 'Current view', 'summary-card--date-range', 'date-range-value') }}
+    {{ summary_card('Total inflows', "{:,.2f}".format(metrics.inflows), 'Sum of positive amounts', '', 'positive') }}
+    {{ summary_card('Total outflows', "{:,.2f}".format(metrics.outflows), 'Sum of negative amounts (abs)', '', 'negative') }}
+    {{ summary_card('Net cash flow', "{:,.2f}".format(metrics.net), 'Inflows minus outflows', '', 'positive' if metrics.net >= 0 else 'negative') }}
+    {{ summary_card('Avg daily spend', "{:,.2f}".format(metrics.average_daily_spend), 'Per active day', '', 'negative') }}
+</section>
+
+<section class="metrics-table-grid metrics-table-grid--split">
+    <article>
+        <h3>Category breakdown — inflows</h3>
+        {% if metrics.inflow_categories %}
+        <div class="category-breakdown">
+            <table class="sortable" data-sort-column="0" data-sort-direction="asc">
+            <thead>
+                <tr>
+                    {{ sortable_header('Category', 'text', 'Most expensive categories first') }}
+                    {{ sortable_header('Total', 'numeric', 'Total inflows per category', 'align-right') }}
+                    {{ sortable_header('% of outflows', 'numeric', 'Share of total outflows', 'align-right') }}
+                </tr>
+            </thead>
+            <tbody>
+                {% for name, payload in metrics.inflow_categories.items() %}
+                <tr class="row-positive">
+                    <td>{{ name }}</td>
+                    <td class="align-right">
+                        <span class="monetary monetary-positive">{{ "{:,.2f}".format(payload.total) }}</span>
+                    </td>
+                    <td class="align-right">{{ "{:.1%}".format(payload.percent) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p>No inflow data yet.</p>
+        {% endif %}
+    </article>
+    <article>
+        <h3>Category breakdown — outflows</h3>
+        {% if metrics.outflow_categories %}
+        <div class="category-breakdown">
+            <table class="sortable" data-sort-column="0" data-sort-direction="asc">
+            <thead>
+                <tr>
+                    {{ sortable_header('Category', 'text', 'Most expensive categories first') }}
+                    {{ sortable_header('Total', 'numeric', 'Total outflows per category', 'align-right') }}
+                    {{ sortable_header('% of outflows', 'numeric', 'Share of total outflows', 'align-right') }}
+                </tr>
+            </thead>
+            <tbody>
+                {% for name, payload in metrics.outflow_categories.items() %}
+                <tr class="row-negative">
+                    <td>{{ name }}</td>
+                    <td class="align-right">
+                        <span class="monetary monetary-negative">{{ "{:,.2f}".format(payload.total) }}</span>
+                    </td>
+                    <td class="align-right">{{ "{:.1%}".format(payload.percent) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p>No outflow data yet.</p>
+        {% endif %}
+    </article>
+</section>
+
+<section class="metrics-table-grid">
+    <article>
+        <h3>Top 10 expenses</h3>
+        {% if metrics.top_expenses %}
+        <div class="table-wrapper transactions-table-wrapper">
+            <table class="sortable" data-sort-column="3" data-sort-direction="desc">
+                <thead>
+                    <tr>
+                        {{ sortable_header('Description', 'text', 'Transaction description') }}
+                        {{ sortable_header('Category', 'text', 'Category assigned') }}
+                        {{ sortable_header('Date', 'date', 'Transaction date') }}
+                        {{ sortable_header('Amount', 'numeric', 'Transaction amount', 'align-right') }}
+                    </tr>
+                </thead>
+                <tbody>
+                {% for tx in metrics.top_expenses %}
+                <tr class="row-negative">
+                    <td>{{ tx.description }}</td>
+                    <td>{{ tx.category }}</td>
+                    <td>{{ tx.date }}</td>
+                    <td class="align-right">
+                        <span class="monetary monetary-negative">{{ "{:,.2f}".format(tx.amount) }}</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <p>No expense history recorded yet.</p>
+        {% endif %}
+    </article>
+    <article>
+        <h3>Recurring patterns</h3>
+        {% if metrics.recurring %}
+        <div class="recurring-grid recurring-scrollable">
+            {% for item in metrics.recurring %}
+            <div>
+                <h4>{{ item.vendor }}</h4>
+                <p class="summary-value {% if item.amount >= 0 %}monetary-positive{% else %}monetary-negative{% endif %}">
+                    {{ "{:,.2f}".format(item.amount) }}
+                </p>
+                <p>Frequency: {{ item.frequency }}</p>
+                <p>Last seen: {{ item.last_seen or "—" }}</p>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p>No recurring patterns yet.</p>
+        {% endif %}
+    </article>
+</section>
+
+<div id="chart-modal" class="chart-modal" aria-hidden="true">
+    <div class="chart-modal-content">
+        <button type="button" class="chart-modal-close" aria-label="Close chart preview">×</button>
+        <img id="chart-modal-img" src="" alt="">
+        <p id="chart-modal-caption"></p>
+    </div>
+</div>
+
+<script>
+    (() => {
+        const modal = document.getElementById("chart-modal");
+        const modalImage = document.getElementById("chart-modal-img");
+        const caption = document.getElementById("chart-modal-caption");
+        const closeBtn = modal.querySelector(".chart-modal-close");
+
+        const showModal = (src, title) => {
+            if (!src || !title) return;
+            modalImage.src = src;
+            modalImage.alt = title;
+            caption.textContent = title;
+            modal.classList.add("is-visible");
+            modal.setAttribute("aria-hidden", "false");
+        };
+
+        const hideModal = () => {
+            modal.classList.remove("is-visible");
+            modal.setAttribute("aria-hidden", "true");
+            modalImage.src = "";
+            modalImage.alt = "";
+        };
+
+        closeBtn.addEventListener("click", hideModal);
+        modal.addEventListener("click", (event) => {
+            if (event.target === modal) {
+                hideModal();
+            }
+        });
+
+        document.querySelectorAll(".chart-preview-grid figure").forEach((figure) => {
+            figure.addEventListener("dblclick", () => {
+                showModal(figure.dataset.src, figure.dataset.title);
+            });
+        });
+    })();
+</script>
+{% endblock %}

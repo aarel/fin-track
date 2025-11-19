@@ -1,0 +1,43 @@
+{% macro search_input(name, label, value='', placeholder='') %}
+<div class="filter-section">
+    <label for="{{ name }}">{{ label }}</label>
+    <input class="filter-input" id="{{ name }}" name="{{ name }}" type="search" value="{{ value }}" placeholder="{{ placeholder }}">
+</div>
+{% endmacro %}
+
+{% macro select_input(name, label, options, selected=None, multiple=False, size=None, extra_attrs='', list_suffix=False) %}
+<div class="filter-section">
+    <label for="{{ name }}">{{ label }}</label>
+    <select
+        class="filter-input"
+        id="{{ name }}"
+        name="{{ name }}{% if multiple and list_suffix %}[]{% endif %}"
+        {% if multiple %}
+        multiple size="{{ size or 4 }}"
+        {% elif size %}
+        size="{{ size }}"
+        {% endif %}
+        {{ extra_attrs|safe }}
+    >
+        {% if multiple %}
+        {% set selected_values = selected or [] %}
+        {% if selected_values is string %}
+        {% set selected_values = [selected_values] %}
+        {% endif %}
+        {% else %}
+        {% set selected_values = selected %}
+        {% endif %}
+        {% for value, display in options %}
+        {% set is_selected = multiple and (value in selected_values) or (not multiple and value == selected_values) %}
+        <option value="{{ value }}" {% if is_selected %}selected{% endif %}>{{ display }}</option>
+        {% endfor %}
+    </select>
+</div>
+{% endmacro %}
+
+{% macro number_input(name, label, value='', minval='', maxval='', step='0.05') %}
+<div class="filter-section">
+    <label for="{{ name }}">{{ label }}</label>
+    <input class="filter-input" id="{{ name }}" name="{{ name }}" type="number" value="{{ value }}" min="{{ minval }}" max="{{ maxval }}" step="{{ step }}">
+</div>
+{% endmacro %}

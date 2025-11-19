@@ -1,0 +1,9 @@
+You are working on a chart-focused branch. The following work keeps the architecture/routing untouched while improving rendering clarity.
+
+Changes:
+1. Updated `visualizations.py` figures to use consistent sizes, tightened layouts, and higher DPI so the PNG exports scale well in the browser without clipping or ugly aspect ratios; kept `matplotlib` usage restricted to the four PNGs referenced by the Charts/Metrics views.
+2. Added chart previews and modal zoom interactions in the Metrics and Charts templates plus matching CSS so every chart display can be opened in a larger overlay (double-click) for clarity, keeping the gallery layout responsive.
+3. Added notes to the Charts section describing the improvements so future reviewers understand the visual model; no CSV ingestion, DB, or routing code was touched.
+
+These changes were guided by the original requirements but are now aligned with the actual chart improvements that shipped in this branch.
+Going forward, plan to swap Matplotlib for Altair so charts become interactive; for now the project records `altair` as a dependency while we keep the existing backend wiring untouched.

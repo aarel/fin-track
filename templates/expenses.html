@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% from "_filters.html" import select_input, search_input %}
+{% from "_shared.html" import sortable_header %}
+{% block content %}
+<section class="intro">
+    <h2>Expenses</h2>
+    <p class="muted">Recurring and repeating outflows with their sparkline history.</p>
+</section>
+
+<div class="transactions-layout">
+    <aside class="transactions-filters">
+        <form method="get">
+            {{ select_input('category', 'Category', category_options, selected=selected_category, size=6) }}
+            {{ search_input('search', 'Search', search_term, 'Description or category...') }}
+            <div class="filter-buttons">
+                <button class="button button-secondary" type="submit">Apply</button>
+                <a class="button button-muted" href="{{ url_for('expenses') }}">Reset</a>
+            </div>
+        </form>
+    </aside>
+
+    <div class="transactions-content">
+        {% if insufficient_data %}
+        <p class="filter-note">
+            Only {{ data_span_days }} days of data available; repeating expense detection improves with more history.
+        </p>
+        {% endif %}
+        {% if bills %}
+        <p class="table-counter">{{ expense_count }} Expenses</p>
+        <div class="table-wrapper transactions-table-wrapper">
+            <table class="sortable" data-sort-column="4" data-sort-direction="desc">
+                <thead>
+                    <tr>
+                        {{ sortable_header('Vendor', 'text', 'Vendor name normalized from detected recurring bills') }}
+                        {{ sortable_header('Median Amount', 'numeric', 'Median charge amount across all detections', 'align-right') }}
+                        {{ sortable_header('Frequency', 'numeric', 'Number of detected transactions for this vendor', 'align-right') }}
+                        {{ sortable_header('Category', 'text', 'Most common category assigned to the vendor') }}
+                        {{ sortable_header('Last Seen', 'date', 'Date of the most recent matching transaction') }}
+                        {{ sortable_header('Next Expected', 'date', 'Estimated next date based on the billing interval') }}
+                        <th>Sparkline</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for bill in bills %}
+                    <tr class="row-negative">
+                        <td class="vendor-cell">{{ bill.vendor }}</td>
+                        <td class="align-right">{{ "{:,.2f}".format(bill.median_amount) }}</td>
+                        <td class="align-right">{{ bill.frequency }}</td>
+                        <td>{{ bill.category }}</td>
+                        <td>{{ bill.last_seen }}</td>
+                        <td>{{ bill.likely_next }}</td>
+                        <td class="sparkline-cell">
+                            <div id="sparkline-{{ loop.index0 }}"></div>
+                            <script type="application/json" id="sparkline-{{ loop.index0 }}_spec">
+                                {{ bill.sparkline_spec | safe }}
+                            </script>
+                            <script type="application/json" id="sparkline-{{ loop.index0 }}_history">
+                                {{ bill.transactions | tojson | safe }}
+                            </script>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="empty-state">No recurring expenses detected yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div id="sparkline-modal" class="sparkline-modal" aria-hidden="true">
+    <div class="sparkline-modal-content">
+        <button type="button" id="sparkline-modal-close" aria-label="Close chart preview">×</button>
+        <div id="sparkline-modal-chart"></div>
+        <div class="sparkline-modal-history">
+            <h4>History</h4>
+            <ul id="sparkline-modal-history-list"></ul>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/vega@5"></script>
+<script src="https://cdn.jsdelivr.net/npm/vega-lite@6"></script>
+<script src="https://cdn.jsdelivr.net/npm/vega-embed@6"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        const modal = document.getElementById("sparkline-modal");
+        const modalChart = document.getElementById("sparkline-modal-chart");
+        const historyList = document.getElementById("sparkline-modal-history-list");
+        const closeBtn = document.getElementById("sparkline-modal-close");
+
+        const closeModal = () => {
+            modal.classList.remove("is-visible");
+            modal.setAttribute("aria-hidden", "true");
+            modalChart.innerHTML = "";
+            historyList.innerHTML = "";
+        };
+
+        closeBtn.addEventListener("click", closeModal);
+        modal.addEventListener("click", (event) => {
+            if (event.target === modal) {
+                closeModal();
+            }
+        });
+
+        const openModal = (spec, history) => {
+            const modalSpec = Object.assign({}, spec, { width: 760, height: 360 });
+            vegaEmbed("#sparkline-modal-chart", modalSpec, { actions: false, renderer: "svg" });
+            const formatter = new Intl.NumberFormat(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+            });
+            historyList.innerHTML = history
+                .slice()
+                .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
+                .map(
+                    (tx) =>
+                        `<li>${tx.date || "Unknown date"} — ${
+                            tx.amount !== undefined ? formatter.format(tx.amount) : "—"
+                        }</li>`
+                )
+                .join("");
+            modal.classList.add("is-visible");
+            modal.setAttribute("aria-hidden", "false");
+        };
+
+        document.querySelectorAll("[id^='sparkline-']").forEach((node) => {
+            const specNode = document.getElementById(`${node.id}_spec`);
+            if (!specNode) {
+                return;
+            }
+            const spec = JSON.parse(specNode.textContent);
+            vegaEmbed(`#${node.id}`, spec, { actions: false, renderer: "svg" });
+            node.addEventListener("dblclick", () => {
+                const historyNode = document.getElementById(`${node.id}_history`);
+                const history = historyNode
+                    ? JSON.parse(historyNode.textContent || "[]")
+                    : [];
+                openModal(spec, history);
+            });
+        });
+    });
+</script>
+{% endblock %}

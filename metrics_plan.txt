@@ -1,0 +1,43 @@
+You already have the app scaffold. Add a metrics and visualization module.
+
+Requirements:
+1. Load processed transactions from data/transactions.json into a Python list of dictionaries.
+2. Compute the following metrics:
+   - total inflows = sum of all positive amounts
+   - total outflows = sum of all negative amounts
+   - net cash flow = inflows - outflows
+   - category_totals: group by 'category' and sum amounts
+   - category_percent: category_totals[cat] / total_outflows
+   - monthly_totals: aggregate by YYYY-MM from transaction['date']
+   - month_over_month_change for each month
+   - average_daily_spend = total_outflows / number_of_days_in_dataset
+   - top_10_expenses = sorted(outflows descending by amount)
+
+3. Store results in metrics.json:
+   {
+     "inflows": float,
+     "outflows": float,
+     "net": float,
+     "categories": {...},
+     "monthly": {...},
+     "mom_change": {...},
+     "top_expenses": [...]
+   }
+
+4. Build a file metrics.py with functions:
+   - compute_metrics(transactions)
+   - compute_category_breakdown(transactions)
+   - compute_monthly(transactions)
+   - compute_recurring(transactions)
+
+5. Build a visualizations.py with functions that generate PNG charts to /static/charts:
+   - pie_chart_category_spend(category_totals)
+   - line_chart_monthly(monthly_totals)
+   - bar_chart_inflow_outflow(inflows, outflows)
+   - stacked_bar_category_month(category_month_matrix)
+
+6. Update Flask routes:
+   - /metrics should display all metrics in HTML
+   - /charts should show rendered PNGs from /static/charts
+
+7. Ensure all charts use matplotlib and save figures using plt.savefig().

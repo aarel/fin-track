@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+instance/*.db
+data/*.json
+static/charts/*.png
+err.txt

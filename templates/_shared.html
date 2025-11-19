@@ -1,0 +1,20 @@
+{% macro summary_card(label, value, meta='', extra_class='', value_class='') %}
+<div class="summary-card {{ extra_class }}">
+    <p class="summary-label">{{ label }}</p>
+    <p class="summary-value {{ value_class }}">{{ value }}</p>
+    {% if meta %}
+    <p class="summary-meta">{{ meta }}</p>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{% macro sortable_header(label, sort_type='text', hint=None, align=None) %}
+<th
+    data-sort-type="{{ sort_type }}"
+    {% if align %}class="{{ align }}"{% endif %}
+    {% if hint %}data-hint="{{ hint }}" title="{{ hint }}"{% endif %}
+>
+    {{ label }}
+    <span class="sort-indicator">↕</span>
+</th>
+{% endmacro %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="home-hero">
+    <p class="eyebrow">Diagnostic logs</p>
+    <h2>Import history</h2>
+    <p>Every import attempt is recorded, including success, duplicate-only, or validation errors.</p>
+</section>
+
+{% if logs %}
+<div class="table-wrapper">
+    <table>
+        <thead>
+            <tr>
+                <th>Time (UTC)</th>
+                <th>Status</th>
+                <th class="align-right">Processed</th>
+                <th class="align-right">Inserted</th>
+                <th class="align-right">Skipped</th>
+                <th>Message</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in logs %}
+            <tr>
+                <td>{{ log.logged_at }}</td>
+                <td>{{ log.status }}</td>
+                <td class="align-right">{{ log.rows_processed }}</td>
+                <td class="align-right">{{ log.rows_inserted }}</td>
+                <td class="align-right">{{ log.rows_skipped }}</td>
+                <td>{{ log.message or '—' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<p class="empty-state">No log entries yet. Upload a CSV to generate a record.</p>
+{% endif %}
+{% endblock %}
